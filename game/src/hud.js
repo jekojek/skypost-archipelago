@@ -45,7 +45,7 @@ function headingRibbon(ctx, W, world) {
     ctx.lineWidth = major ? 2.4 : 1.3;
     ctx.beginPath(); ctx.moveTo(x, y + 30); ctx.lineTo(x, y + (major ? 17 : mid ? 22 : 26)); ctx.stroke();
     if (major) text(ctx, cardinals[deg], x, y + 11, 13, '#ffd95e', 'center', 800);
-    else if (mid) text(ctx, String(deg / 10), x, y + 11, 10.5, '#bcd9f2', 'center', 700);
+    else if (deg % 30 === 0) text(ctx, String(deg / 10).padStart(2, '0'), x, y + 11, 10.5, '#bcd9f2', 'center', 700);
   }
   ctx.restore();
   ctx.fillStyle = '#ff5a4e';
@@ -114,6 +114,7 @@ function artificialHorizon(ctx, cx, cy, r, world) {
 }
 
 export function drawHud(ctx, W, H, world, time) {
+  buttons.length = 0; // no stale UI buttons while flying: left click is fire
   const p = world.plane;
   headingRibbon(ctx, W, world);
   const tapeY = H * 0.46;

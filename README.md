@@ -38,7 +38,7 @@ plain static files under `game/` — canvas only, no library, no network.
 
 - **Method:** an autopilot bot (`game/src/shots.js`, same simulation code as
   the game) flies the four ring missions headlessly (`test-sim.mjs`, seeds
-  1–12 per difficulty), plus 20 rule/orientation asserts: 7 missions, 2
+  1–12 per difficulty), plus 25 rule/orientation asserts: 7 missions, 2
   bosses, 14 upgrades, 3 difficulties + endless, mouse-left banks left with
   heading falling (and the mirror), stall sink, fuel-burn spread, graded
   touchdown, canyon crash, ace kill, 6 AA turrets, endless generation,
@@ -46,9 +46,11 @@ plain static files under `game/` — canvas only, no library, no network.
 - **Baseline / comparison:** the difficulty ladder as the yardstick — the same
   bot should cruise Breeze and work harder on Monsoon; a landing the bot
   cannot make is a landing a human will hate.
-- **Measured result (last run):** 20/20 asserts pass. Bot ring accuracy
+- **Measured result (last run):** 25/25 asserts pass. Bot ring accuracy
   Breeze 332/360 (92%), Trade Wind 331/360 (92%), Monsoon 326/360 (91%);
-  mission completions 47/48, 46/48 and 46/48 respectively.
+  mission completions 47/48, 46/48 and 46/48 respectively. The storm
+  mission completes 8/8, 8/8 and 6/8 across the ladder, and the bot
+  silences all 6 fortress turrets and lands on the carrier.
 - **Alternatives tried and dropped:** rings ending at the runway threshold
   left no approach — the bot completed 0/48 landings; moving the last ring
   ~1 km earlier and steepening the glide gave 46–47/48 (kept). A grounded

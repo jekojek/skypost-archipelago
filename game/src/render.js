@@ -23,7 +23,7 @@ export function makeProjector(W, H, world) {
   const horizon = H * 0.455 - p.pitch * H * 0.055 + clamp((p.y - 150) * 0.04, -14, 22);
   const camX = p.x * 0.74, camY = p.y + 17;
   return {
-    horizon, focal,
+    horizon, focal, planeZ: p.z,
     project(x, y, z) {
       const dz = z - p.z;
       if (dz < 4) return null;
@@ -117,7 +117,9 @@ function drawGround(ctx, W, H, pal, world, proj) {
 }
 
 function quad(ctx, proj, pts, fill) {
-  const ps = pts.map(q => proj.project(q[0], q[1], q[2]));
+  // near-plane clamp: a runway/deck corner behind the camera must not
+  // delete the whole strip at the moment of landing
+  const ps = pts.map(q => proj.project(q[0], q[1], Math.max(q[2], proj.planeZ + 9)));
   if (ps.some(q => !q)) return null;
   ctx.beginPath();
   ps.forEach((q, i) => i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y));
@@ -485,7 +487,7 @@ function drawEnemies(ctx, world, proj, time) {
     const q = proj.project(f.x, f.y, f.z);
     if (!q) continue;
     const size = clamp((f.ace ? 150 : 105) * q.s, 14, 330);
-    drawPlaneShape(ctx, q.x, q.y, size, -(f.bank || 0) * 0.8, {
+    drawPlaneShape(ctx, q.x, q.y, size, (f.bank || 0) * 0.8, {
       body: '#f2d8d2', accent: '#8c1f28', wing: '#c23a30', enemy: true, time, throttle: 0.8,
       smoke: f.hp < f.hpCap * 0.45 ? 0.8 : 0,
     });
@@ -570,7 +572,7 @@ export function renderScene(ctx, W, H, world, fx, time) {
   drawFx(ctx, W, H, world, proj, fx, time);
   // the mail plane, large in frame, instruments lit in the canopy
   const planeSize = clamp(Math.min(W * 0.30, 400), 210, 400);
-  const px = W / 2 - p.bank * 26, py = H * 0.80 + Math.sin(time * 2.1) * 3 - p.pitch * 12;
+  const px = W / 2 + p.bank * 26, py = H * 0.80 + Math.sin(time * 2.1) * 3 - p.pitch * 12;
   drawPlaneShape(ctx, px, py, planeSize, p.bank, {
     gear: p.gear, time, throttle: p.throttle,
     smoke: p.hull < 38 ? clamp((38 - p.hull) / 38, 0, 1) : 0,

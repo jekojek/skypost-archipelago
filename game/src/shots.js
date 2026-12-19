@@ -20,12 +20,14 @@ export function autopilotInput(world) {
     landingApproach = dz < 2400;
   }
   else if (world.ace && world.ace.alive) { tx = world.ace.x; ty = world.ace.y; }
+  const turret = world.turrets.find(t => t.alive && t.z > p.z - 60);
+  if (turret && world.mission.kind === 'fortress') { tx = turret.x; ty = 58; }
   const steerX = clamp((tx - p.x) / 55 - p.vx / 90, -1, 1);
   let steerY = clamp((ty - p.y) / 42 - p.vy / 60, -1, 1);
   if (landingApproach) steerY = clamp(steerY, -0.88, 0.62);
   const wantThrottle = p.grounded ? 1 : landingApproach ? 0.33 : ring || world.ace ? 0.72 : 0.42;
   return { steerX, steerY: p.grounded ? (p.speedKt > 70 ? 0.8 : 0) : steerY,
-    fire: !!(world.ace && world.ace.alive && Math.abs(world.ace.x - p.x) < 40),
+    fire: !!((world.ace && world.ace.alive && Math.abs(world.ace.x - p.x) < 40) || (turret && turret.z - p.z < 950)),
     throttleDelta: clamp(wantThrottle - p.throttle, -0.05, 0.05) };
 }
 /** Fly until the next open ring is `dist` metres ahead (a readable cover). */

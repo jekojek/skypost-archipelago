@@ -79,7 +79,7 @@ export function objective(world) {
     ? { text: 'Bring down the Kite Ace', done: 0, need: 1 } : { text: 'Ace down!', done: 1, need: 1 };
   if (m.kind === 'fortress') {
     const left = world.turrets.filter(t => t.alive).length;
-    return left > 0 ? { text: `Silence AA turrets (${6 - left}/6)`, done: 6 - left, need: 6 }
+    return left > 0 ? { text: `Silence AA turrets (${6 - left}/6) — dive to their height`, done: 6 - left, need: 6 }
       : { text: 'Deck clear — land on the carrier', done: 6, need: 6 };
   }
   if (m.kind === 'endless') return { text: `Mail run ${Math.floor(world.distance / 100) / 10} km · rings ${world.ringsHit}`, done: world.ringsHit, need: 0 };
@@ -120,7 +120,7 @@ export function stepWorld(world, dt, input) {
   p.throttle = clamp(p.throttle + (input.throttleDelta || 0), 0, 1);
   const overdriveOn = st.overdrive && p.throttle > 0.97 && p.fuel > 0;
   const targetKt = p.grounded && p.throttle < 0.08 ? 0
-    : p.fuel > 0 ? 52 + p.throttle * (st.topSpeed - 52) + (overdriveOn ? 34 : 0) : 58;
+    : p.fuel > 0 ? 52 + p.throttle * (st.topSpeed - 52) + (overdriveOn ? 34 : 0) : 74;
   const accel = st.accel * (targetKt > p.speedKt ? 1 : 1.7);
   p.speedKt += clamp(targetKt - p.speedKt, -accel * dt, accel * dt);
   p.speedKt -= input.steerY * 7 * dt;               // climbing bleeds speed
@@ -134,8 +134,10 @@ export function stepWorld(world, dt, input) {
   const speedFactor = clamp(p.speedKt / 150, 0.25, 1.35);
   const wind = (m.wind + (m.kind === 'storm' ? Math.sin(world.time * 0.7 + world.gustPhase) * 13 : Math.sin(world.time * 0.23 + world.gustPhase) * 3))
     * world.difficulty.wind * (1 - st.windResist);
-  world.windNow = wind;
-  const targetVx = input.steerX * 44 * st.turn * speedFactor + wind;
+  const cappedWind = clamp(wind, -26, 26);
+  world.windNow = cappedWind;
+  const groundRoll = p.grounded ? clamp(p.speedKt / 95, 0, 1) : 1;
+  const targetVx = (input.steerX * 44 * st.turn * speedFactor + cappedWind) * groundRoll;
   p.vx = lerp(p.vx, targetVx, 1 - Math.exp(-2.6 * dt));
   p.bank = lerp(p.bank, clamp(input.steerX, -1, 1), 1 - Math.exp(-4.2 * dt));
 
@@ -201,7 +203,7 @@ export function stepWorld(world, dt, input) {
     b.z += 620 * dt; b.life -= dt;
     for (const t of targets) {
       if (!t.alive || b.life <= 0) continue;
-      if (Math.abs(b.z - t.z) < 26 && Math.hypot(b.x - t.x, b.y - t.y) < 30) {
+      if (Math.abs(b.z - t.z) < 30 && Math.hypot(b.x - t.x, b.y - t.y) < 47) {
         b.life = 0; world.shotsHit += 1;
         t.hp -= st.gunDamage;
         world.events.push({ type: EV.HIT, x: t.x, y: t.y, z: t.z });
@@ -292,10 +294,11 @@ export function stepWorld(world, dt, input) {
       say(world, world.ringsHit === 0 && m.startOnRunway ? 'Airborne! Thread the gold rings.' : 'Airborne again!');
     }
   } else if (overDeck && p.y <= deckY + 4.5) {
-    const gentle = p.vy > -11, slow = p.speedKt < 158, centred = Math.abs(p.x) < L.half * 0.62;
+    const vyBefore = p.vy;
+    const gentle = vyBefore > -11 && vyBefore <= 2, slow = p.speedKt < 158, centred = Math.abs(p.x) < L.half * 0.62;
     if (gentle && slow) {
       p.y = deckY; p.grounded = true; p.vy = 0;
-      world.touchdownGrade = centred && p.vy > -5 ? 'Silk landing ★★★' : centred ? 'Firm landing ★★' : 'Off-centre landing ★';
+      world.touchdownGrade = centred && vyBefore > -5 ? 'Silk landing ★★★' : centred ? 'Firm landing ★★' : 'Off-centre landing ★';
       world.events.push({ type: EV.TOUCHDOWN, grade: world.touchdownGrade });
       if (objectivesMet(world)) finishMission(world);
       else say(world, `${world.touchdownGrade} — but objectives remain. Throttle up and go again!`);
@@ -319,9 +322,10 @@ export function stepWorld(world, dt, input) {
     }
   }
   // overshoot the destination: loop the course marker back is unfair; fail soft
-  if (L && p.z > L.z1 + 2600 && world.state === 'fly') {
-    say(world, 'You overshot — the strip is behind you. Restart the mission (R).');
-    p.z = L.z1 + 2600;
+  if (L && p.z > L.z1 + 900 && world.state === 'fly' && !p.grounded) {
+    world.state = 'down';
+    world.events.push({ type: EV.CRASH, why: 'overshot' });
+    say(world, 'Overshot the destination — sortie lost.');
   }
 }
 function finishMission(world) {

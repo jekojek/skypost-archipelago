@@ -89,6 +89,17 @@ console.log('== landing, crash, bosses ==');
     `state=${ace.state} aceHp=${Math.max(0, Math.round(ace.ace.hp))} hull=${Math.round(ace.plane.hull)}`);
   const fort = createWorld(MISSIONS[6], DIFFICULTIES[1], 7, []);
   check('fortress fields 6 AA turrets', fort.turrets.length === 6);
+  const fortBot = createWorld(MISSIONS[6], DIFFICULTIES[0], 7, ['twin-guns', 'flak-plating']);
+  fly(fortBot, 170, w => ({ ...autopilotInput(w), fire: true }));
+  check('autopilot can silence the fortress and land', fortBot.state === 'complete',
+    `state=${fortBot.state} turretsLeft=${fortBot.turrets.filter(t => t.alive).length} hull=${Math.round(fortBot.plane.hull)}`);
+  let stormDone = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const w = createWorld(MISSIONS[3], DIFFICULTIES[2], seed, []);
+    fly(w, 150, autopilotInput);
+    if (w.state === 'complete') stormDone++;
+  }
+  check('storm mission landable even on Monsoon', stormDone >= 4, `${stormDone}/8 completions`);
   const endless = createWorld(ENDLESS, DIFFICULTIES[1], 7, []);
   fly(endless, 75, autopilotInput);
   check('endless keeps generating course', endless.course.rings.length > 6 && endless.distance > 6000,
@@ -118,6 +129,7 @@ for (const diff of DIFFICULTIES) {
   }
   console.log(`  ${diff.name.padEnd(11)} rings ${ringsHit}/${ringsTotal} (${Math.round(100 * ringsHit / ringsTotal)}%)` +
     ` completions ${completions}/${runs} avgHull ${(hullLeft / runs).toFixed(0)}`);
+  check(`${diff.name} bot completes at least 40/48`, completions >= 40, `${completions}/${runs}`);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

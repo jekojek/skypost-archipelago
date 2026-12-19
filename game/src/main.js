@@ -36,6 +36,7 @@ let runSeed = seed;
 
 function announce(msg) { if (statusEl) statusEl.textContent = msg; }
 function burst(x, y, z, colour, n, spread) {
+  z += 46; // bursts spawn ahead of the camera plane so they are visible
   for (let i = 0; i < n; i++) {
     fx.particles.push({ x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * spread,
       z: z + (Math.random() - 0.5) * spread, r: 3 + Math.random() * 6,
@@ -63,14 +64,16 @@ function startMission(mission, endless) {
   ui.endless = !!endless;
   runSeed += 1;
   world = createWorld(mission, DIFFICULTIES[ui.difficultyIdx], runSeed, ui.owned);
-  ui.screen = 'briefing';
+  ui.screen = 'briefing'; ui.paused = false;
   fx.particles = []; fx.shake = 0; fx.flash = 0;
   announce(mission.name + '. ' + mission.goal);
 }
 function missionFinished() {
   const m = world.mission;
+  const firstTime = !ui.completed.includes(m.id);
+  if (!firstTime) { ui.screen = 'title'; audio.stopEngine(); return; } // no draft/score farming on replays
   ui.totalScore += world.score;
-  if (!ui.completed.includes(m.id)) ui.completed.push(m.id);
+  ui.completed.push(m.id);
   const allDone = MISSIONS.every(mm => ui.completed.includes(mm.id));
   if (allDone && m.id === 'fortress-carrier') {
     ui.screen = 'result';
@@ -133,7 +136,7 @@ function onButton(id) {
 window.addEventListener('keydown', e => {
   if (e.code === 'KeyP' && (ui.screen === 'fly' || ui.paused)) ui.paused = !ui.paused;
   if (e.code === 'KeyR' && world && (ui.screen === 'fly' || ui.screen === 'result')) {
-    startMission(world.mission, ui.endless); ui.screen = 'fly';
+    startMission(world.mission, ui.endless); ui.screen = 'fly'; ui.paused = false;
   }
   if (e.code === 'Escape') { ui.screen = 'title'; ui.paused = false; audio.stopEngine(); }
   if (ui.screen === 'briefing' && (e.code === 'Space' || e.code === 'Enter')) ui.screen = 'fly';
@@ -166,7 +169,7 @@ if (shotName) {
       const id = hitButton(input.clicked.x, input.clicked.y);
       input.clicked = null;
       if (ui.screen === 'briefing') { ui.screen = 'fly'; audio.unlock(); }
-      else if (id) onButton(id);
+      else if (id && !(ui.screen === 'fly' && !ui.paused)) onButton(id);
     }
     fx.shake = Math.max(0, fx.shake - dt * 1.7);
     fx.flash = Math.max(0, fx.flash - dt * 3.2);
@@ -202,7 +205,7 @@ if (shotName) {
         handleEvents(drainEvents(world));
         const p = world.plane;
         if (p.throttle > 0.25 && Math.random() < 0.75) {
-          fx.particles.push({ x: p.x + (Math.random() - 0.5) * 4, y: p.y - 3, z: p.z - 16,
+          fx.particles.push({ x: p.x + (Math.random() < 0.5 ? -13 : 13), y: p.y - 4, z: p.z + 10,
             r: 2.4 + p.throttle * 3, life: 0.55, life0: 0.55,
             colour: p.throttle > 0.96 && world.stats.overdrive ? '#ffb36b' : 'rgba(235,242,248,0.8)' });
         }
@@ -212,6 +215,7 @@ if (shotName) {
       renderScene(ctx, W, H, world, fx, time);
       drawHud(ctx, W, H, world, time);
       if (ui.paused) {
+        audio.stopEngine();
         drawResult(ctx, W, H, { title: '⏸ PAUSED', lines: ['P to resume · R to restart · Esc for the hangar.'],
           actions: [{ id: 'resume', label: 'Resume' }] });
         if (buttons.length && input.firing) { /* click handled next frame via hitButton */ }
